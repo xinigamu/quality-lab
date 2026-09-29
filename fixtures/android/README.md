@@ -38,7 +38,7 @@ $script = 'D:\somework\android-testing-platform\scripts\run_fixture_acceptance.p
 & $python $script export
 ```
 
-验收脚本绑定本机已接入的 Redmi K60 Ultra，使用本机已有令牌文件；换设备或服务需调整配置。测试会清除 **仅 `org.example.qualitylab`** 的样例数据。手机保持解锁，勿同时手动操作；开启 USB 调试、USB 安装以及设备要求的输入调试开关。
+验收脚本使用本机配置文件；通过 ANDROID_SERIAL 指定设备，多台设备时必须显式选择。优先读取 local-config.json，兼容旧 demo-config.json。测试会清除 **仅 `org.example.qualitylab`** 的样例数据。手机保持解锁，勿同时手动操作；开启 USB 调试、USB 安装以及设备要求的输入调试开关。
 
 每阶段保存运行编号到 `data/quality-lab-acceptance.json`；重复调用已完成阶段只检查已保存运行，不会制造重复执行。新的完整验收应先安排故障版降级/安装策略，而不是直接删除检查点。脚本不自动将 Bug 状态改为已修复；审查证据后另行更新。
 

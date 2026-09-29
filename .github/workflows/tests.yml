@@ -25,7 +25,8 @@ jobs:
         with:
           node-version: "22"
       - run: node --check platform_app/static/app.js && node --check platform_app/static/editor.js && node --check platform_app/static/batches.js && node --test tests/*.cjs
-      - run: python -m pytest -q --junitxml=test-results.xml
+      - name: Python integration (simulated devices, SQLite and PostgreSQL)
+        run: python -m pytest -q --junitxml=test-results.xml
         env:
           TEST_POSTGRES_URL: postgresql+psycopg://quality:ci-only-disposable-password@127.0.0.1:5432/quality_test
       - uses: actions/upload-artifact@v4
@@ -33,3 +34,9 @@ jobs:
         with:
           name: test-results
           path: test-results.xml
+      - name: Verification scope
+        if: always()
+        run: |
+          echo "## Verification scope" >> "$GITHUB_STEP_SUMMARY"
+          echo "Python and JavaScript tests use synthetic fixtures. SQLite and PostgreSQL 16 are exercised." >> "$GITHUB_STEP_SUMMARY"
+          echo "Real Android devices are not connected in CI. Local device acceptance is documented separately." >> "$GITHUB_STEP_SUMMARY"
