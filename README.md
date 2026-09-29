@@ -160,3 +160,9 @@ PostgreSQL 测试需 `TEST_POSTGRES_URL`，在随机隔离 schema 中执行，�
 [首次 CI 已通过](https://github.com/xinigamu/quality-lab/actions/runs/36564548195)：Python 59 项、JavaScript 13 项；样例修复版真机 4 项通过。
 
 最新实际验收结果见 [本轮验收记录](docs/VALIDATION_2026-09-29.md)。2026-09-04 的记录为历史结果，不能代表本轮验收。
+
+## 网页闭环验收（2026-09-29）
+
+已从真实工作台网页完成新建加法用例、双模式编辑校验、套件排序、真机执行、证据预览、取消后重跑、批次对比及报告导出。首次执行与重跑各 2/2 通过；取消记录独立保留，不记作产品缺陷。
+
+详见 [网页验收记录](docs/WEB_WORKFLOW_ACCEPTANCE.md) 和 [网页 + 手机操作节点视频](video/web-workflow-calculator-20260929.mp4)。视频是带原时间戳的采样剪辑，不是连续桌面录屏。
