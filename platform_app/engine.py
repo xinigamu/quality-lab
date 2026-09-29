@@ -104,8 +104,15 @@ def execute(snapshot, device, sink, bindings=None, check=lambda: None, apk_path=
 
     try:
         guard()
-        device.prepare(apk_path, config['reset_app'])
-        logs = capture('setup', {'action':'install_launch'}, '安装启动完成')
+        installed = config.get('installation_mode', 'apk') == 'installed'
+        if installed:
+            if config['reset_app']:
+                raise Blocked('已安装应用模式禁止清理数据')
+            device.prepare_existing(snapshot['version'])
+        else:
+            device.prepare(apk_path, config['reset_app'])
+        logs = capture('setup', {'action':'verify_launch' if installed else 'install_launch'},
+                       '已校验现有 APK 指纹并启动，未安装或清理数据' if installed else '安装启动完成')
         issue = detect_runtime(logs, package)
         if issue: raise RuntimeBug(issue)
     except StopRun:

@@ -69,6 +69,14 @@ $env:STORAGE_DIR='./data'
 - 升级失败不启动平台；停止服务后恢复整个升级前数据库、证据及密钥。此版本不提供破坏性 downgrade。
 - SQLite 历史库迁移不重建存有证据关联的 runs 表；新增 batch_id 在 SQLite 由应用校验，在 PostgreSQL 另有外键。
 
+## 测试手机上已安装的真实应用
+
+创建单次任务或批次时，可选择“使用已安装应用”。仍需先导入该应用的单 APK 以保存版本指纹；Worker 在手机端核对 SHA-256，相同才启动，跳过安装与下载，禁止 reset_app。指纹不符、应用缺失或拆分 APK 会受阻。
+
+该模式保留应用数据，但正常测试动作仍可能新增业务记录；用例之间会重启目标应用。勿对个人数据执行破坏性步骤。
+
+已完成 [小米计算器真实验收：8/8 通过](docs/CALCULATOR_ACCEPTANCE.md)，并附 [真机实录](video/README.md)、[可核验对话片段](prompt/CONVERSATION_TRANSCRIPT.md) 和 [参考项目对照](docs/REFERENCE_ALIGNMENT.md)。
+
 ## 使用流程
 
 1. **创建项目并上传 APK**：不接受 AAB 或拆分 APK；单文件最大 512 MiB。
@@ -147,7 +155,7 @@ PostgreSQL 测试需 `TEST_POSTGRES_URL`，在随机隔离 schema 中执行，�
 
 ## 发布
 
-已发布至私有仓库 [xinigamu/quality-lab](https://github.com/xinigamu/quality-lab)。仅发布源码、测试、样例工程、迁移和文档；数据、APK、凭据、密钥、设备日志及真实截图由 `.gitignore` 排除。暂未添加开源条款。
+已发布至私有仓库 [xinigamu/quality-lab](https://github.com/xinigamu/quality-lab)。仅发布源码、测试、样例工程、迁移和文档；数据、APK、凭据、密钥、设备日志及原始截图留在忽略目录；用户要求的已审查测试视频单独纳入 video/。暂未添加开源条款。
 
 [首次 CI 已通过](https://github.com/xinigamu/quality-lab/actions/runs/36564548195)：Python 59 项、JavaScript 13 项；样例修复版真机 4 项通过。
 

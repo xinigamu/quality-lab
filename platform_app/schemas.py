@@ -62,11 +62,18 @@ class RunInput(BaseModel):
     credential_id: int | None = None
     environment: str = Field('测试环境', max_length=500)
     reset_app: bool = False
+    installation_mode: Literal['apk', 'installed'] = 'apk'
     seed: int = Field(42, ge=0, le=2147483647)
     algorithm: Literal['random', 'dfs', 'bfs'] = 'dfs'
     explore_steps: int = Field(0, ge=0, le=2000)
     timeout_seconds: int = Field(600, ge=10, le=7200)
     forbidden_texts: list[str] = Field(default_factory=lambda: ['支付', '购买', '删除账号', 'Pay', 'Purchase'], max_length=100)
+
+    @model_validator(mode='after')
+    def installed_keeps_data(self):
+        if self.installation_mode == 'installed' and self.reset_app:
+            raise ValueError('Installed-app mode forbids clearing application data')
+        return self
 
     @model_validator(mode='after')
     def work_exists(self):

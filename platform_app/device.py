@@ -119,6 +119,22 @@ class AndroidDevice:
         self.begin_observation()
         self.restart()
 
+    def prepare_existing(self, version):
+        """Validate the selected APK fingerprint without installing or clearing data."""
+        self.check_ready()
+        paths = adb(self.serial, 'shell', 'pm', 'path', self.package).splitlines()
+        if len(paths) != 1 or not paths[0].startswith('package:'):
+            raise Blocked('已安装应用缺失或为拆分 APK；本模式需要单 APK 指纹')
+        path = paths[0][len('package:'):].strip()
+        if not re.fullmatch(r'/[A-Za-z0-9_./=+~\-]+', path):
+            raise Blocked('已安装 APK 路径格式异常')
+        result = adb(self.serial, 'shell', 'sha256sum', path, timeout=60)
+        actual = result.split()[0] if result.split() else ''
+        if not re.fullmatch(r'[0-9a-fA-F]{64}', actual) or actual.lower() != version['sha256'].lower():
+            raise Blocked('已安装 APK 与任务版本指纹不同；请重新导入当前 APK，不自动覆盖应用')
+        self.begin_observation()
+        self.restart()
+
     def check_ready(self):
         if adb(self.serial, 'get-state') != 'device':
             raise DeviceFailure('ADB 设备未就绪')

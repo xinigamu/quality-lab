@@ -90,7 +90,7 @@ def run_claim(client, payload, workdir):
     try:
         with device_lock(workdir / 'locks',snapshot['device']['serial']):
             path = None
-            if snapshot['device']['kind'] != 'demo':
+            if snapshot['device']['kind'] != 'demo' and snapshot['config'].get('installation_mode', 'apk') != 'installed':
                 cache = workdir / 'apks'
                 cache.mkdir(parents=True,exist_ok=True)
                 expected = snapshot['version']['sha256']

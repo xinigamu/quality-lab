@@ -76,6 +76,8 @@ def update_revision(db, row, expected, values):
 def create_runs(db, user, project_id, data, settings):
     access(db, user, project_id, True)
     version = get(db, Version, data.version_id)
+    if data.installation_mode == 'installed' and version.kind != 'apk':
+        raise HTTPException(422, 'Installed-app mode requires a real APK version')
     if version.kind == 'demo' and not settings.demo:
         raise HTTPException(422, 'Demo versions require explicit demo mode')
     if version.project_id != project_id:
