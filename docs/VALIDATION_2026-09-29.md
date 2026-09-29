@@ -53,7 +53,7 @@
 - 已在停止服务和备份后升级旧 SQLite，Alembic 版本为 `0002`。
 - 升级前后保留：3 项目、5 APK 版本、10 要求、10 原用例、14 历史运行、109 事件、327 证据。后续新增验收数据另计。
 - 本机原库凭据数量为 0，所以不把本机升级作为真实凭据解密验收。
-- 独立迁移测试构造旧结构副本，包含加密测试凭据、已完成任务、事件及证据；升级后完整报告相同、HTML/证据可读、凭据可用原密钥解密。SQLite 已通过；PostgreSQL 由 CI 验证。
+- 独立迁移测试构造旧结构副本，包含加密测试凭据、已完成任务、事件及证据；升级后完整报告相同、HTML/证据可读、凭据可用原密钥解密。SQLite 已通过；PostgreSQL 旧库迁移也已在首次 CI 中通过。
 - 未识别旧结构会拒绝迁移；普通启动不隐式升级旧库。备份包含数据库、存储与本地密钥，失败时保留备份并停止启动。
 
 ## 尚未等同于真机验证的场景
@@ -64,4 +64,13 @@
 
 目标仓库：`https://github.com/xinigamu/quality-lab`，已核实 Private、默认分支 main。源码发布前扫描本机令牌、加密密钥及敏感文件；数据库、APK、真实截图/日志、工具缓存未纳入 Git。
 
-CI 配置运行 Python、JavaScript、SQLite 与 PostgreSQL 16；不连接真实设备。远端执行结果在发布后补记。
+[首次 CI：36564548195](https://github.com/xinigamu/quality-lab/actions/runs/36564548195) 已成功，对应源码提交 `590bf865ea41b90de146e23d966ea29a4eef646e`。
+
+- Ubuntu / Python 3.13 / PostgreSQL 16：59 passed、0 skipped、2 依赖弃用警告。
+- Node.js 22：13 passed、0 failed、0 skipped；前端语法检查通过。
+- PostgreSQL 覆盖并发抢占、证据写入、批次比较/重跑/缺陷再打开及旧库报告/凭据迁移。
+- Actions 另提示所用 action 的 Node 20 runtime 已弃用、实际自动以 Node 24 执行；当前作业成功。CI 不连接真实设备。
+
+本机 Git HTTPS 首次连接重置，重试连接超时。发布通过正常 Git 凭据流程和 GitHub 官方 Git Data API 完成；逐个验证 blob、tree、commit SHA，保留三阶段提交原哈希，远端 main 与本地 HEAD 相同。空仓库初始化标记仅用于上传，最终源码树不包含该标记。没有扩大上级 Git 信任范围，未添加开源条款。
+
+本记录的 CI 结果补记为纯文档更新，不改变已验收源代码。

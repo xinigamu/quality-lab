@@ -147,6 +147,8 @@ PostgreSQL 测试需 `TEST_POSTGRES_URL`，在随机隔离 schema 中执行，�
 
 ## 发布
 
-目标为私有仓库 `xinigamu/quality-lab`。仅发布源码、测试、样例工程、迁移和文档；数据、APK、凭据、密钥、设备日志及真实截图由 `.gitignore` 排除。暂未添加开源条款。
+已发布至私有仓库 [xinigamu/quality-lab](https://github.com/xinigamu/quality-lab)。仅发布源码、测试、样例工程、迁移和文档；数据、APK、凭据、密钥、设备日志及真实截图由 `.gitignore` 排除。暂未添加开源条款。
+
+[首次 CI 已通过](https://github.com/xinigamu/quality-lab/actions/runs/36564548195)：Python 59 项、JavaScript 13 项；样例修复版真机 4 项通过。
 
 最新实际验收结果见 [本轮验收记录](docs/VALIDATION_2026-09-29.md)。2026-09-04 的记录为历史结果，不能代表本轮验收。
