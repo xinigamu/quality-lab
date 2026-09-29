@@ -60,13 +60,20 @@ class DemoDevice:
             return [('input',self.value,False),('save','Save',True)]
         return [('title','Saved' if self.page == 'saved' else 'Details',False)]
 
+    def matching_nodes(self, selector):
+        matches = [(key,text,clickable) for key,text,clickable in self.nodes() if all(
+            {'resource_id':self.package+':id/'+key,'text':text,'description':'','class_name':'android.widget.EditText' if key=='input' else 'android.widget.TextView'}.get(k)==v
+            for k,v in selector.items() if v is not None and k != 'instance')]
+        index = selector.get('instance') or 0
+        return matches[index:index+1]
+
     def exists(self, selector, timeout=3):
-        return any(all(({'resource_id':self.package+':id/'+key,'text':text,'description':'','class_name':'android.widget.TextView'}.get(k)==v)
-                       for k,v in selector.items() if v is not None) for key,text,_ in self.nodes())
+        return bool(self.matching_nodes(selector))
 
     def perform(self, step):
         action, sel = step['action'], step.get('selector') or {}
-        rid = sel.get('resource_id','').split('/')[-1]
+        matches = self.matching_nodes(sel)
+        rid = matches[0][0] if matches else ''
         if sel.get('resource_id') == 'demo.disconnect':
             raise DeviceFailure('SIMULATED: USB device disconnected')
         if action.startswith('assert_'):
@@ -74,8 +81,10 @@ class DemoDevice:
             if (action in ('assert_exists','assert_text') and not exists) or (action == 'assert_absent' and exists):
                 raise AssertionFailure('模拟设备：实际页面不符合断言')
             if action == 'assert_text':
-                text = next((text for key,text,_ in self.nodes() if self.package+':id/'+key == sel.get('resource_id')), sel.get('text'))
+                text = matches[0][1]
                 if text != step.get('value'): raise AssertionFailure('模拟设备：文本与预期值不一致')
+        elif action == 'restart':
+            self.restart()
         elif action in ('back','launch','home'):
             self.page = 'home'
         elif action == 'input':

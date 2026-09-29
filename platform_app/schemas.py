@@ -7,16 +7,17 @@ class Selector(BaseModel):
     resource_id: str | None = Field(None, max_length=300)
     description: str | None = Field(None, max_length=500)
     class_name: str | None = Field(None, max_length=300)
+    instance: int | None = Field(None, ge=0, le=99, strict=True)
 
     @model_validator(mode='after')
     def not_empty(self):
-        if not any(self.model_dump().values()):
+        if not any((self.text, self.resource_id, self.description, self.class_name)):
             raise ValueError('A selector must contain a nonempty field')
         return self
 
 
 class Step(BaseModel):
-    action: Literal['click', 'input', 'back', 'home', 'launch', 'rotate', 'wait', 'assert_exists', 'assert_absent', 'assert_text']
+    action: Literal['click', 'input', 'back', 'home', 'launch', 'restart', 'rotate', 'wait', 'assert_exists', 'assert_absent', 'assert_text']
     selector: Selector | None = None
     value: str = Field('', max_length=2000)
     timeout: float = Field(3, ge=0.1, le=20)

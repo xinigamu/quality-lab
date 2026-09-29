@@ -1,14 +1,15 @@
 (function(root){
 'use strict';
-const actions=['click','input','back','home','launch','rotate','wait','assert_exists','assert_absent','assert_text'];
+const actions=['click','input','back','home','launch','restart','rotate','wait','assert_exists','assert_absent','assert_text'];
 const fields=['resource_id','text','description','class_name'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=x=>JSON.parse(JSON.stringify(x));
 function selector(value){
   if(!value || typeof value!=='object' || Array.isArray(value))throw Error('定位条件应为对象');
-  if(Object.keys(value).some(k=>!fields.includes(k)))throw Error('定位条件包含未知字段');
+  if(Object.keys(value).some(k=>!fields.includes(k)&&k!=='instance'))throw Error('定位条件包含未知字段');
   const out={};for(const k of fields){if(value[k]!=null&&typeof value[k]!=='string')throw Error('定位字段应为文本');if(value[k])out[k]=value[k];}
-  if(!Object.keys(out).length)throw Error('请填写至少一个定位字段');return out;
+  if(!Object.keys(out).length)throw Error('请填写至少一个定位字段');
+  if(value.instance!=null){if(!Number.isInteger(value.instance)||value.instance<0||value.instance>99)throw Error('匹配序号应为 0–99 的整数');out.instance=value.instance;}return out;
 }
 function validate(data){
   if(!Array.isArray(data.steps)||!data.steps.length||data.steps.length>100)throw Error('步骤数量应为 1–100');
@@ -42,15 +43,15 @@ function mount(root,initial){
   const form=root.querySelector('[data-form-editor]'),jsonBox=root.querySelector('[data-json-editor]'),json=root.querySelector('[data-json]');
   const error=message=>root.querySelector('[data-editor-error]').textContent=message;
   function readForm(){
-    const parseRow=row=>{const s={};row.querySelectorAll('[data-field]').forEach(el=>{s[el.dataset.field]=el.value;});return s;};
+    const parseRow=row=>{const s={};row.querySelectorAll('[data-field]').forEach(el=>{if(el.dataset.field==='instance'){if(el.value!=='')s.instance=Number(el.value);}else s[el.dataset.field]=el.value;});return s;};
     const preconditions=[...form.querySelectorAll('[data-precondition]')].map(row=>parseRow(row));
     const steps=[...form.querySelectorAll('[data-step]')].map(row=>{
       const s={action:row.querySelector('[data-action-field]').value,value:row.querySelector('[data-value]').value,timeout:Number(row.querySelector('[data-timeout]').value),context:row.querySelector('[data-context]').value};
-      const selected=parseRow(row);if(Object.values(selected).some(Boolean))s.selector=selected;return s;
+      const selected=parseRow(row);if(Object.values(selected).some(Boolean)||selected.instance!=null)s.selector=selected;return s;
     });
     return {steps,preconditions};
   }
-  const selectorFields=s=>fields.map(k=>`<label>${k}<input data-field="${k}" value="${esc(s?.[k])}" maxlength="${['resource_id','class_name'].includes(k)?300:500}"></label>`).join('');
+  const selectorFields=s=>fields.map(k=>`<label>${k}<input data-field="${k}" value="${esc(s?.[k])}" maxlength="${['resource_id','class_name'].includes(k)?300:500}"></label>`).join('')+`<label>匹配序号（可选，从 0 开始）<input data-field="instance" type="number" min="0" max="99" step="1" value="${esc(s?.instance)}"></label>`;
   const controls=i=>['up','down','copy','delete'].map((op,j)=>`<button type="button" data-op="${op}" data-index="${i}">${['上移','下移','复制','删除'][j]}</button>`).join('');
   function render(){
     form.innerHTML='<h3>前置条件</h3>'+data.preconditions.map((s,i)=>`<section class="editor-row" data-precondition="${i}"><div class="form-grid">${selectorFields(s)}</div><button type="button" data-delete-pre="${i}">删除前置条件</button></section>`).join('')+'<button type="button" data-add-pre>＋ 前置条件</button><h3>操作步骤</h3>'+data.steps.map((s,i)=>`<section class="editor-row" data-step="${i}"><div class="row-actions"><b>步骤 ${i+1}</b>${controls(i)}</div><div class="form-grid"><label>动作<select data-action-field>${actions.map(a=>`<option ${a===s.action?'selected':''}>${a}</option>`).join('')}</select></label><label>上下文<select data-context><option value="app">待测应用</option><option value="permission_dialog" ${s.context==='permission_dialog'?'selected':''}>系统权限弹窗</option></select></label>${selectorFields(s.selector)}<label>输入值 / 预期文本 / 旋转方向<input data-value value="${esc(s.value)}" maxlength="2000"></label><label>超时（秒）<input type="number" data-timeout min="0.1" max="20" step="0.1" value="${s.timeout??3}"></label></div></section>`).join('')+'<button type="button" data-add-step>＋ 添加步骤</button>';

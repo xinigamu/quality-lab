@@ -89,8 +89,9 @@ $env:STORAGE_DIR='./data'
 
 ### 用例规则
 
-- 动作：click、input、back、home、launch、rotate、wait、assert_exists、assert_absent、assert_text。
-- 定位：resource_id、text、description、class_name；多字段共同匹配。
+- 动作：click、input、back、home、launch、restart、rotate、wait、assert_exists、assert_absent、assert_text。
+- 定位：resource_id、text、description、class_name；多字段共同匹配。无唯一标识时可加 instance（0–99，从 0 开始的匹配序号）；必须同时提供至少一个定位字段，页面结构变化后需重新核对。
+- `restart` 仅停止并重新启动当前任务指定的应用，先检查设备就绪；不安装、不清除应用数据。可用于验证保存后的持久化。
 - 密码等数据通过 `${password}`、`${username}` 引用账号绑定，不写入普通步骤或报告。
 - 默认上下文为 `app`；系统权限面板需显式指定 `permission_dialog`。首期适配 Android/Google 标准权限包。
 - `reset_app` 在安装后仅清理目标应用一次；用例之间重启应用但保留数据。
@@ -140,7 +141,7 @@ python -m pytest -q
 node --check platform_app/static/app.js
 node --check platform_app/static/editor.js
 node --check platform_app/static/batches.js
-node --test tests/test_transport.cjs tests/test_editor.cjs
+node --test tests/*.cjs
 ```
 
 PostgreSQL 测试需 `TEST_POSTGRES_URL`，在随机隔离 schema 中执行，结束后清理该 schema。GitHub Actions 配置 PostgreSQL 16 服务，不连接本机设备或真实数据库。
@@ -166,3 +167,9 @@ PostgreSQL 测试需 `TEST_POSTGRES_URL`，在随机隔离 schema 中执行，�
 已从真实工作台网页完成新建加法用例、双模式编辑校验、套件排序、真机执行、证据预览、取消后重跑、批次对比及报告导出。首次执行与重跑各 2/2 通过；取消记录独立保留，不记作产品缺陷。
 
 详见 [网页验收记录](docs/WEB_WORKFLOW_ACCEPTANCE.md) 和 [网页 + 手机操作节点视频](video/web-workflow-calculator-20260929.mp4)。视频是带原时间戳的采样剪辑，不是连续桌面录屏。
+
+## 第二个真实应用：mDays 倒数日（2026-09-29）
+
+mDays 1.3.0 真机六项检查覆盖首页、分类入口、日历、今日事项新增、重命名及删除。首轮 5 项通过、1 项因启动广告等待超时记为疑似；该项原快照单次重跑通过，原始结果独立保留。未重装或清数据，临时事项已清理，首页可见文本与测试前一致。
+
+详见 [mDays 验收记录与未覆盖范围](docs/MDAYS_ACCEPTANCE.md)、[首轮视频](video/mdays-20260929.mp4) 和 [重跑视频](video/mdays-retry-20260929.mp4)。这是经脱敏的真机低帧率采样与实际结果面板，不是网页录屏；尚未验证未来/过去日期天数算法及提醒等全部功能。

@@ -191,7 +191,7 @@ class AndroidDevice:
         return self.object(selector).exists(timeout=timeout)
 
     def object(self, selector):
-        mapping = {'resource_id':'resourceId','description':'description','class_name':'className','text':'text'}
+        mapping = {'resource_id':'resourceId','description':'description','class_name':'className','text':'text','instance':'instance'}
         return self.ui(**{mapping[k]:v for k,v in selector.items() if v is not None})
 
     def perform(self, step):
@@ -205,6 +205,9 @@ class AndroidDevice:
         elif action == 'back': self.ui.press('back')
         elif action == 'home': self.ui.press('home')
         elif action == 'launch': self.launch()
+        elif action == 'restart':
+            self.check_ready()
+            self.restart()
         elif action == 'rotate': self.ui.set_orientation(value)
         elif action == 'wait':
             if selector:
