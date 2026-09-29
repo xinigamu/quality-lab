@@ -1,5 +1,9 @@
 'use strict';
 (function (root) {
+  function csrfFromCookie(cookie) {
+    const item = String(cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('aql_csrf='));
+    return item ? item.slice('aql_csrf='.length) : '';
+  }
   function createClient({fetchImpl = (...args) => fetch(...args), getCsrf = () => '', onConnection = () => {}, onUnauthorized = () => {}, timeoutMs = 15000} = {}) {
     let status = 'connecting';
     function signal(value) { status = value; onConnection(value); }
@@ -44,6 +48,6 @@
     }
     return {request, getStatus: () => status};
   }
-  root.QualityTransport = {createClient};
-  if (typeof module !== 'undefined' && module.exports) module.exports = {createClient};
+  root.QualityTransport = {createClient, csrfFromCookie};
+  if (typeof module !== 'undefined' && module.exports) module.exports = {createClient, csrfFromCookie};
 })(globalThis);

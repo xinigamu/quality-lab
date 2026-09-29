@@ -157,6 +157,10 @@ def test_cookie_csrf_and_login_origin(lab):
     assert client.get('/api/me').status_code==200
     assert client.post('/api/projects',json={'name':'blocked'}).status_code==403
     assert client.post('/api/projects',headers={'X-CSRF-Token':login['csrf']},json={'name':'okay'}).status_code==201
+    assert client.cookies.get('aql_csrf') == login['csrf']
+    assert client.post('/api/logout',headers={'X-CSRF-Token':client.cookies.get('aql_csrf')}).status_code==200
+    assert client.cookies.get('aql_csrf') is None
+    assert client.get('/api/me').status_code==401
 
 
 def test_validation_cross_project_and_bad_apk(lab):

@@ -42,6 +42,8 @@ def test_postgres_concurrent_queue_and_full_evidence(tmp_path):
             next_run=claim(0)
             assert next_run['run']['id']==second['id']
             perform(client,data,next_run)
+            from test_batches import test_batch_compare_retry_reports_and_reopening as verify_batches
+            verify_batches((app,client,settings))
     finally:
         with control.begin() as db:
             db.execute(text(f'DROP SCHEMA {schema} CASCADE'))

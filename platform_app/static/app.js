@@ -22,7 +22,7 @@ function connectionChanged(status){
   $('#connection-message').textContent='当前数据可能不是最新；页面与未提交表单已保留。每 5 秒检查一次连接，恢复后再核对任务状态。';
   $('#mode-label').textContent=online?(document.body.dataset.demo==='1'?'本地演示模式':document.body.dataset.local==='1'?'本机工作台在线':'团队平台在线'):'连接异常 · 显示缓存数据';
 }
-const transport=QualityTransport.createClient({getCsrf:()=>sessionStorage.getItem('aql_csrf')||'',onConnection:connectionChanged,onUnauthorized:showLogin});
+const transport=QualityTransport.createClient({getCsrf:()=>QualityTransport.csrfFromCookie(document.cookie),onConnection:connectionChanged,onUnauthorized:showLogin});
 const api=(path,options={})=>transport.request(path,options);
 function toast(message){$('#toast').textContent=message;$('#toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.add('hidden'),5500);}
 function showLogin(){$('#login').classList.remove('hidden');$('#workspace').classList.add('hidden');state.user=null;state.authKnown=true;}
@@ -44,6 +44,7 @@ const options=(items,label,selected)=>items.map(item=>`<option value="${item.id}
 async function bootstrap(){
   state.bootstrapped=false;
   try{
+    if(!QualityTransport.csrfFromCookie(document.cookie)){showLogin();return;}
     state.user=await api('/api/me');
     state.authKnown=false;
     $('#login').classList.add('hidden');$('#workspace').classList.remove('hidden');
@@ -178,7 +179,7 @@ document.addEventListener('click',async event=>{
     }
   }catch(error){toast(error.message);}
 });
-$('#login-form').onsubmit=async event=>{event.preventDefault();const b=$('button',event.target);b.disabled=true;try{const result=await api('/api/login',{method:'POST',body:{token:new FormData(event.target).get('token')}});sessionStorage.setItem('aql_csrf',result.csrf);event.target.reset();$('#login-error').textContent='';await bootstrap();}catch(error){$('#login-error').textContent=error.message;}finally{b.disabled=false;}};
+$('#login-form').onsubmit=async event=>{event.preventDefault();const b=$('button',event.target);b.disabled=true;try{const result=await api('/api/login',{method:'POST',body:{token:new FormData(event.target).get('token')}});event.target.reset();$('#login-error').textContent='';await bootstrap();}catch(error){$('#login-error').textContent=error.message;}finally{b.disabled=false;}};
 $('#logout').onclick=async()=>{try{await api('/api/logout',{method:'POST'});}finally{sessionStorage.removeItem('aql_csrf');showLogin();}};
 $('#new-project').onclick=newProject;
 $('#dialog-close').onclick=()=>$('#dialog').close();

@@ -123,7 +123,7 @@ def create_app(settings=None):
         with factory.begin() as db:
             yield db
 
-    def user(request: Request, db=Depends(db_session)):
+    def user(request: Request, db=Depends(db_session, scope='function')):
         header = request.headers.get('authorization', '')
         if header.startswith('Bearer '):
             found = db.scalar(select(User).where(User.token_hash == digest(header[7:])))
@@ -148,7 +148,7 @@ def create_app(settings=None):
         if not secrets.compare_digest(authorization, 'Bearer ' + settings.worker_token):
             raise HTTPException(401, 'Invalid worker token')
 
-    def lease(run_id: int, x_lease_token: str = Header(''), db=Depends(db_session), _=Depends(worker)):
+    def lease(run_id: int, x_lease_token: str = Header(''), db=Depends(db_session, scope='function'), _=Depends(worker)):
         return svc.leased(db, run_id, x_lease_token)
 
     @app.get('/', response_class=HTMLResponse)
@@ -156,12 +156,12 @@ def create_app(settings=None):
         return templates.get_template('index.html').render(demo=settings.demo, local=settings.local)
 
     @app.get('/health')
-    def health(db=Depends(db_session)):
+    def health(db=Depends(db_session, scope='function')):
         db.execute(select(1))
         return {'status': 'ok', 'mode': 'demo' if settings.demo else 'local' if settings.local else 'team'}
 
     @app.post('/api/login')
-    def login(data: LoginInput, response: Response, request: Request, db=Depends(db_session)):
+    def login(data: LoginInput, response: Response, request: Request, db=Depends(db_session, scope='function')):
         origin = request.headers.get('origin')
         if origin and origin != str(request.base_url).rstrip('/'):
             raise HTTPException(403, 'Cross-origin login rejected')
@@ -171,14 +171,17 @@ def create_app(settings=None):
         sid, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         db.add(LoginSession(id=digest(sid), user_id=found.id, csrf_hash=digest(csrf), expires=time.time()+28800))
         response.set_cookie('aql_session', sid, httponly=True, secure=settings.secure_cookie, samesite='strict', max_age=28800)
+        # The browser session spans tabs; the CSRF companion must have the same lifetime.
+        response.set_cookie('aql_csrf', csrf, httponly=False, secure=settings.secure_cookie, samesite='strict', max_age=28800)
         return {'user': svc.public(found), 'csrf': csrf}
 
     @app.post('/api/logout')
-    def logout(response: Response, request: Request, u=Depends(user), db=Depends(db_session)):
+    def logout(response: Response, request: Request, u=Depends(user), db=Depends(db_session, scope='function')):
         session = db.get(LoginSession, digest(request.cookies.get('aql_session', '')))
         if session:
             db.delete(session)
         response.delete_cookie('aql_session')
+        response.delete_cookie('aql_csrf')
         return {'ok': True}
 
     @app.get('/api/me')
@@ -191,7 +194,7 @@ def create_app(settings=None):
         return TEMPLATES
 
     @app.post('/api/users', status_code=201)
-    def create_user(data: UserInput, u=Depends(admin), db=Depends(db_session)):
+    def create_user(data: UserInput, u=Depends(admin), db=Depends(db_session, scope='function')):
         token = secrets.token_urlsafe(32)
         row = User(name=data.name, token_hash=digest(token))
         db.add(row)
@@ -200,14 +203,14 @@ def create_app(settings=None):
         return {**svc.public(row), 'access_token': token}
 
     @app.get('/api/projects')
-    def projects(u=Depends(user), db=Depends(db_session)):
+    def projects(u=Depends(user), db=Depends(db_session, scope='function')):
         stmt = select(Project)
         if not u.admin:
             stmt = stmt.join(Member).where(Member.user_id == u.id)
         return [svc.public(r) for r in db.scalars(stmt.order_by(Project.id.desc()))]
 
     @app.post('/api/projects', status_code=201)
-    def create_project(data: ProjectInput, u=Depends(admin), db=Depends(db_session)):
+    def create_project(data: ProjectInput, u=Depends(admin), db=Depends(db_session, scope='function')):
         row = Project(**data.model_dump())
         db.add(row)
         db.flush()
@@ -215,7 +218,7 @@ def create_app(settings=None):
         return svc.public(row)
 
     @app.put('/api/projects/{project_id}/members')
-    def member(project_id: int, data: MemberInput, u=Depends(admin), db=Depends(db_session)):
+    def member(project_id: int, data: MemberInput, u=Depends(admin), db=Depends(db_session, scope='function')):
         svc.get(db, Project, project_id)
         svc.get(db, User, data.user_id)
         row = db.get(Member, (project_id, data.user_id))
@@ -227,7 +230,7 @@ def create_app(settings=None):
         return {'ok': True}
 
     @app.get('/api/projects/{project_id}/overview')
-    def overview(project_id: int, u=Depends(user), db=Depends(db_session)):
+    def overview(project_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id)
         collections = {}
         for name, model in [('versions', Version), ('requirements', Requirement), ('cases', Case), ('credentials', Credential), ('runs', Run), ('bugs', Bug)]:
@@ -238,7 +241,7 @@ def create_app(settings=None):
         return {'project': svc.public(svc.get(db, Project, project_id)), **collections}
 
     @app.post('/api/projects/{project_id}/versions', status_code=201)
-    def upload_version(project_id: int, file: UploadFile = File(...), u=Depends(user), db=Depends(db_session)):
+    def upload_version(project_id: int, file: UploadFile = File(...), u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id, True)
         if not (file.filename or '').lower().endswith('.apk'):
             raise HTTPException(422, 'Upload an APK file')
@@ -279,7 +282,7 @@ def create_app(settings=None):
             raise
 
     @app.post('/api/projects/{project_id}/requirements', status_code=201)
-    def requirement(project_id: int, data: RequirementInput, u=Depends(user), db=Depends(db_session)):
+    def requirement(project_id: int, data: RequirementInput, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id, True)
         row = Requirement(project_id=project_id, **data.model_dump())
         db.add(row)
@@ -287,7 +290,7 @@ def create_app(settings=None):
         return svc.public(row)
 
     @app.put('/api/requirements/{requirement_id}')
-    def update_requirement(requirement_id: int, data: RequirementUpdate, u=Depends(user), db=Depends(db_session)):
+    def update_requirement(requirement_id: int, data: RequirementUpdate, u=Depends(user), db=Depends(db_session, scope='function')):
         row = svc.get(db, Requirement, requirement_id)
         svc.access(db, u, row.project_id, True)
         svc.update_revision(db, row, data.expected_revision, data.model_dump(exclude={'expected_revision'}))
@@ -311,12 +314,12 @@ def create_app(settings=None):
         return svc.public(row)
 
     @app.post('/api/projects/{project_id}/cases', status_code=201)
-    def new_case(project_id: int, data: CaseInput, u=Depends(user), db=Depends(db_session)):
+    def new_case(project_id: int, data: CaseInput, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id, True)
         return save_case(db, project_id, data)
 
     @app.put('/api/cases/{case_id}')
-    def update_case(case_id: int, data: CaseUpdate, u=Depends(user), db=Depends(db_session)):
+    def update_case(case_id: int, data: CaseUpdate, u=Depends(user), db=Depends(db_session, scope='function')):
         row = svc.get(db, Case, case_id)
         svc.access(db, u, row.project_id, True)
         result = save_case(db, row.project_id, data, row)
@@ -324,7 +327,7 @@ def create_app(settings=None):
         return result
 
     @app.post('/api/projects/{project_id}/credentials', status_code=201)
-    def credential(project_id: int, data: CredentialInput, u=Depends(user), db=Depends(db_session)):
+    def credential(project_id: int, data: CredentialInput, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id, True)
         if not data.values or len(data.values) > 30 or any(not re.fullmatch(r'\w{1,60}', k) or not v or len(v)>2000 for k,v in data.values.items()):
             raise HTTPException(422, 'Use 1–30 nonempty named bindings, up to 2000 characters each')
@@ -335,12 +338,12 @@ def create_app(settings=None):
         return svc.public(row)
 
     @app.get('/api/devices')
-    def devices(u=Depends(user), db=Depends(db_session)):
+    def devices(u=Depends(user), db=Depends(db_session, scope='function')):
         now = time.time()
         return [svc.device_status(d, now) for d in db.scalars(select(Device).order_by(Device.id))]
 
     @app.get('/api/system/status')
-    def system_status(u=Depends(user), db=Depends(db_session)):
+    def system_status(u=Depends(user), db=Depends(db_session, scope='function')):
         db.execute(select(1))
         rows = [svc.device_status(d) for d in db.scalars(select(Device))]
         parser = shutil.which('aapt2') or shutil.which('aapt')
@@ -354,7 +357,7 @@ def create_app(settings=None):
                 'worker_ids': sorted({d['worker_id'] for d in rows if d['online']})}
 
     @app.post('/api/devices/{device_id}/recover')
-    def recover(device_id: int, u=Depends(admin), db=Depends(db_session)):
+    def recover(device_id: int, u=Depends(admin), db=Depends(db_session, scope='function')):
         device = db.scalar(select(Device).where(Device.id == device_id).with_for_update())
         if not device:
             raise HTTPException(404, 'Device not found')
@@ -365,7 +368,7 @@ def create_app(settings=None):
         return svc.public(device)
 
     @app.post('/api/projects/{project_id}/runs', status_code=201)
-    def runs(project_id: int, data: RunInput, u=Depends(user), db=Depends(db_session)):
+    def runs(project_id: int, data: RunInput, u=Depends(user), db=Depends(db_session, scope='function')):
         return [svc.public(r) for r in svc.create_runs(db, u, project_id, data, settings)]
 
     def visible_run(db, u, run_id, edit=False):
@@ -374,11 +377,11 @@ def create_app(settings=None):
         return run
 
     @app.get('/api/runs/{run_id}')
-    def run_detail(run_id: int, u=Depends(user), db=Depends(db_session)):
+    def run_detail(run_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         return svc.report(db, visible_run(db, u, run_id))
 
     @app.post('/api/runs/{run_id}/cancel')
-    def cancel(run_id: int, u=Depends(user), db=Depends(db_session)):
+    def cancel(run_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         run = visible_run(db, u, run_id, True)
         if run.status not in svc.TERMINAL:
             run.cancel_requested = True
@@ -390,14 +393,14 @@ def create_app(settings=None):
         return svc.public(run)
 
     @app.get('/api/bugs/{bug_id}')
-    def bug_detail(bug_id: int, u=Depends(user), db=Depends(db_session)):
+    def bug_detail(bug_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         bug = svc.get(db, Bug, bug_id)
         svc.access(db, u, bug.project_id)
         return {'bug': svc.public(bug), 'occurrences': [svc.public(r) for r in db.scalars(select(Occurrence).where(Occurrence.bug_id==bug.id))],
                 'replays': [svc.public(r) for r in db.scalars(select(Run).where(Run.replay_bug_id==bug.id).order_by(Run.id.desc()))]}
 
     @app.patch('/api/bugs/{bug_id}')
-    def update_bug(bug_id: int, data: BugInput, u=Depends(user), db=Depends(db_session)):
+    def update_bug(bug_id: int, data: BugInput, u=Depends(user), db=Depends(db_session, scope='function')):
         bug = svc.get(db, Bug, bug_id)
         svc.access(db, u, bug.project_id, True)
         for k, v in data.model_dump().items():
@@ -406,7 +409,7 @@ def create_app(settings=None):
         return svc.public(bug)
 
     @app.post('/api/bugs/{bug_id}/replay', status_code=201)
-    def replay(bug_id: int, data: ReplayInput, u=Depends(user), db=Depends(db_session)):
+    def replay(bug_id: int, data: ReplayInput, u=Depends(user), db=Depends(db_session, scope='function')):
         bug = svc.get(db, Bug, bug_id)
         svc.access(db, u, bug.project_id, True)
         query = select(Occurrence).where(Occurrence.bug_id == bug.id)
@@ -418,7 +421,7 @@ def create_app(settings=None):
         return svc.public(svc.replay(db, u, bug, occurrence, data.version_id, settings))
 
     @app.get('/api/runs/{run_id}/report.html', response_class=HTMLResponse)
-    def html_report(run_id: int, u=Depends(user), db=Depends(db_session)):
+    def html_report(run_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         context = svc.report(db, visible_run(db, u, run_id))
         images = {}
         budget = 20 * 1024 * 1024
@@ -429,7 +432,7 @@ def create_app(settings=None):
         return templates.get_template('report.html').render(**context, images=images)
 
     @app.get('/api/runs/{run_id}/report.csv')
-    def csv_report(run_id: int, u=Depends(user), db=Depends(db_session)):
+    def csv_report(run_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         context = svc.report(db, visible_run(db, u, run_id))
         stream = io.StringIO()
         writer = csv.writer(stream)
@@ -442,19 +445,19 @@ def create_app(settings=None):
         return Response('\ufeff'+stream.getvalue(), media_type='text/csv; charset=utf-8', headers={'Content-Disposition':f'attachment; filename="run-{run_id}.csv"'})
 
     @app.get('/api/artifacts/{artifact_id}')
-    def artifact(artifact_id: int, u=Depends(user), db=Depends(db_session)):
+    def artifact(artifact_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         row = svc.get(db, Artifact, artifact_id)
         visible_run(db, u, row.run_id)
         media = {'screenshot':'image/png', 'hierarchy':'text/plain', 'log':'text/plain'}[row.kind]
         return FileResponse(row.path, media_type=media)
 
     @app.get('/api/projects/{project_id}/audit')
-    def audit_log(project_id: int, u=Depends(user), db=Depends(db_session)):
+    def audit_log(project_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id)
         return [svc.public(r) for r in db.scalars(select(Audit).where(Audit.project_id==project_id).order_by(Audit.id.desc()).limit(200))]
 
     @app.post('/api/worker/register', dependencies=[Depends(worker)])
-    def register(data: RegisterInput, db=Depends(db_session)):
+    def register(data: RegisterInput, db=Depends(db_session, scope='function')):
         for d in db.scalars(select(Device).where(Device.worker_id == data.worker_id)):
             d.online = False
         for item in data.devices:
@@ -472,25 +475,25 @@ def create_app(settings=None):
         return {'ok': True}
 
     @app.post('/api/worker/claim', dependencies=[Depends(worker)])
-    def worker_claim(data: ClaimInput, db=Depends(db_session)):
+    def worker_claim(data: ClaimInput, db=Depends(db_session, scope='function')):
         return svc.claim(db, data.worker_id, settings)
 
     @app.post('/api/worker/runs/{run_id}/heartbeat')
-    def heartbeat(run_id: int, pair=Depends(lease), db=Depends(db_session)):
+    def heartbeat(run_id: int, pair=Depends(lease), db=Depends(db_session, scope='function')):
         run, device = pair
         device.lease_until, device.seen_at = time.time()+settings.lease_seconds, time.time()
         expired = time.time() > run.started_at + run.snapshot['config']['timeout_seconds']
         return {'cancel': run.cancel_requested, 'deadline_expired': expired}
 
     @app.get('/api/worker/runs/{run_id}/apk')
-    def worker_apk(run_id: int, pair=Depends(lease), db=Depends(db_session)):
+    def worker_apk(run_id: int, pair=Depends(lease), db=Depends(db_session, scope='function')):
         version = svc.get(db, Version, pair[0].version_id)
         if version.kind == 'demo':
             raise HTTPException(422, 'Demo has no APK')
         return FileResponse(version.path, media_type='application/vnd.android.package-archive')
 
     @app.post('/api/worker/runs/{run_id}/events', status_code=201)
-    def worker_event(run_id: int, data: EventInput, pair=Depends(lease), db=Depends(db_session)):
+    def worker_event(run_id: int, data: EventInput, pair=Depends(lease), db=Depends(db_session, scope='function')):
         run, _ = pair
         existing = db.scalar(select(Event).where(Event.run_id == run_id, Event.sequence == data.sequence))
         if existing:
@@ -505,7 +508,7 @@ def create_app(settings=None):
 
     @app.post('/api/worker/runs/{run_id}/artifacts', status_code=201)
     def worker_artifact(run_id: int, sequence: int = Form(...), kind: Literal['screenshot','hierarchy','log'] = Form(...),
-                        file: UploadFile = File(...), pair=Depends(lease), db=Depends(db_session)):
+                        file: UploadFile = File(...), pair=Depends(lease), db=Depends(db_session, scope='function')):
         content = file.file.read(settings.max_artifact_bytes+1)
         if len(content) > settings.max_artifact_bytes:
             raise HTTPException(413, 'Artifact exceeds 12 MiB')
@@ -535,17 +538,17 @@ def create_app(settings=None):
         return svc.public(row)
 
     @app.post('/api/worker/runs/{run_id}/results', status_code=201)
-    def worker_result(run_id: int, data: ResultInput, pair=Depends(lease), db=Depends(db_session)):
+    def worker_result(run_id: int, data: ResultInput, pair=Depends(lease), db=Depends(db_session, scope='function')):
         return svc.public(svc.result(db, pair[0], data, settings))
 
     @app.post('/api/worker/runs/{run_id}/finish')
-    def worker_finish(run_id: int, data: FinishInput, pair=Depends(lease), db=Depends(db_session)):
+    def worker_finish(run_id: int, data: FinishInput, pair=Depends(lease), db=Depends(db_session, scope='function')):
         note = redact(data.note, decrypt(pair[0].secrets_encrypted, settings).values())
         svc.finish(db, *pair, data.status, note)
         return svc.public(pair[0])
 
     @app.post('/api/demo/seed', status_code=201)
-    def demo_seed(u=Depends(admin), db=Depends(db_session)):
+    def demo_seed(u=Depends(admin), db=Depends(db_session, scope='function')):
         if not settings.demo:
             raise HTTPException(404, 'Demo is disabled')
         from .demo import seed

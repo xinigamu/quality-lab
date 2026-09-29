@@ -130,12 +130,12 @@ def register_routes(app, user, db_session, settings):
         return row
 
     @app.get('/api/projects/{project_id}/suites')
-    def suites(project_id: int, u=Depends(user), db=Depends(db_session)):
+    def suites(project_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id)
         return [svc.public(s) for s in db.scalars(select(Suite).where(Suite.project_id == project_id).order_by(Suite.id.desc()))]
 
     @app.post('/api/projects/{project_id}/suites', status_code=201)
-    def create_suite(project_id: int, data: SuiteInput, u=Depends(user), db=Depends(db_session)):
+    def create_suite(project_id: int, data: SuiteInput, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id, True)
         validate_cases(db, project_id, data.case_ids)
         row = Suite(project_id=project_id, **data.model_dump())
@@ -144,7 +144,7 @@ def register_routes(app, user, db_session, settings):
         return svc.public(row)
 
     @app.put('/api/suites/{suite_id}')
-    def update_suite(suite_id: int, data: SuiteUpdate, u=Depends(user), db=Depends(db_session)):
+    def update_suite(suite_id: int, data: SuiteUpdate, u=Depends(user), db=Depends(db_session, scope='function')):
         row = owned(db, u, Suite, suite_id, True)
         validate_cases(db, row.project_id, data.case_ids)
         svc.update_revision(db, row, data.expected_revision, data.model_dump(exclude={'expected_revision'}))
@@ -152,7 +152,7 @@ def register_routes(app, user, db_session, settings):
         return svc.public(row)
 
     @app.post('/api/suites/{suite_id}/copy', status_code=201)
-    def copy_suite(suite_id: int, u=Depends(user), db=Depends(db_session)):
+    def copy_suite(suite_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         old = owned(db, u, Suite, suite_id, True)
         row = Suite(project_id=old.project_id, name=old.name[:155]+' 副本', description=old.description,
                     case_ids=list(old.case_ids))
@@ -161,12 +161,12 @@ def register_routes(app, user, db_session, settings):
         return svc.public(row)
 
     @app.get('/api/projects/{project_id}/run-batches')
-    def batches(project_id: int, u=Depends(user), db=Depends(db_session)):
+    def batches(project_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id)
         return [svc.public(b) for b in db.scalars(select(RunBatch).where(RunBatch.project_id == project_id).order_by(RunBatch.id.desc()))]
 
     @app.post('/api/projects/{project_id}/run-batches', status_code=201)
-    def create_batch(project_id: int, data: BatchInput, u=Depends(user), db=Depends(db_session)):
+    def create_batch(project_id: int, data: BatchInput, u=Depends(user), db=Depends(db_session, scope='function')):
         svc.access(db, u, project_id, True)
         suite = owned(db, u, Suite, data.suite_id, True)
         if suite.project_id != project_id or suite.archived:
@@ -181,11 +181,11 @@ def register_routes(app, user, db_session, settings):
         return batch_detail(db, batch)
 
     @app.get('/api/run-batches/{batch_id}')
-    def detail(batch_id: int, u=Depends(user), db=Depends(db_session)):
+    def detail(batch_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         return batch_detail(db, owned(db, u, RunBatch, batch_id))
 
     @app.get('/api/run-batches/{batch_id}/compare/{other_id}')
-    def comparison(batch_id: int, other_id: int, u=Depends(user), db=Depends(db_session)):
+    def comparison(batch_id: int, other_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         before = owned(db, u, RunBatch, batch_id)
         after = owned(db, u, RunBatch, other_id)
         if before.project_id != after.project_id:
@@ -193,12 +193,12 @@ def register_routes(app, user, db_session, settings):
         return compare(batch_detail(db, before), batch_detail(db, after))
 
     @app.post('/api/run-batches/{batch_id}/retry', status_code=201)
-    def retry(batch_id: int, data: RetryInput, u=Depends(user), db=Depends(db_session)):
+    def retry(batch_id: int, data: RetryInput, u=Depends(user), db=Depends(db_session, scope='function')):
         batch = owned(db, u, RunBatch, batch_id, True)
         return batch_detail(db, retry_batch(db, u, batch, data))
 
     @app.get('/api/run-batches/{batch_id}/report.csv')
-    def csv_report(batch_id: int, u=Depends(user), db=Depends(db_session)):
+    def csv_report(batch_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         data = batch_detail(db, owned(db, u, RunBatch, batch_id))
         out = io.StringIO(); writer = csv.writer(out)
         writer.writerow(['run','device','case','status','actual'])
@@ -210,7 +210,7 @@ def register_routes(app, user, db_session, settings):
         return Response('\ufeff'+out.getvalue(), media_type='text/csv', headers={'Content-Disposition': f'attachment; filename=batch-{batch_id}.csv'})
 
     @app.get('/api/run-batches/{batch_id}/report.html', response_class=HTMLResponse)
-    def html_report(batch_id: int, u=Depends(user), db=Depends(db_session)):
+    def html_report(batch_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         data = batch_detail(db, owned(db, u, RunBatch, batch_id))
         esc = lambda v: html.escape(str(v))
         body = ''.join('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in (r['run_id'], r['device']['model'], r['case_title'], r['status'], r['actual']))+'</tr>' for r in rows(data))

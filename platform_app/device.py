@@ -220,4 +220,14 @@ class AndroidDevice:
         return '\n'.join(lines)
 
     def current_package(self):
-        return self.ui.app_current().get('package', '')
+        # Android 16 moves focus information to `window displays`. Never use
+        # the last entry of `activity top`: it may be an unrelated background task.
+        for section in ('displays', 'windows'):
+            output = adb(self.serial, 'shell', 'dumpsys', 'window', section)
+            matches = re.findall(r'mCurrentFocus=Window\{[^\n]*?\bu\d+\s+([\w.]+)/[^\s}]+', output)
+            packages = set(matches)
+            if len(packages) == 1:
+                return packages.pop()
+            if len(packages) > 1:
+                return ''  # Ambiguous multi-display focus is not an app assertion.
+        return ''

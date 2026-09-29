@@ -67,3 +67,10 @@ test('non-JSON success is reported as degraded instead of blank data', async () 
   await assert.rejects(client.request('/api/projects'), e => e.status === 502);
   assert.equal(client.getStatus(), 'degraded');
 });
+
+ test('CSRF companion survives new tabs and matches the current browser session', () => {
+  const {csrfFromCookie} = require('../platform_app/static/transport.js');
+  assert.equal(csrfFromCookie('other=x; aql_csrf=abc_DEF-123'), 'abc_DEF-123');
+  assert.equal(csrfFromCookie(''), '');
+  assert.equal(csrfFromCookie('not_aql_csrf=wrong'), '');
+});

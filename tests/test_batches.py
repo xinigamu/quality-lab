@@ -161,3 +161,18 @@ def test_explicit_android_launcher(monkeypatch):
     assert calls[-1]==('shell','am','start','-W','-n','org.example.fixture/.MainActivity')
     monkeypatch.setattr(module,'adb',lambda *a,**k:'com.other/.MainActivity')
     with pytest.raises(Blocked):device.launch()
+
+def test_android16_focus_uses_window_not_background_tasks(monkeypatch):
+    import platform_app.device as module
+    calls=[]
+    def fake(serial,*args,**kwargs):
+        calls.append(args)
+        return 'mCurrentFocus=Window{93818d7 u0 org.example.fixture/.MainActivity}'
+    monkeypatch.setattr(module,'adb',fake)
+    device=object.__new__(module.AndroidDevice);device.serial='fixture'
+    assert device.current_package()=='org.example.fixture'
+    assert calls==[('shell','dumpsys','window','displays')]
+    monkeypatch.setattr(module,'adb',lambda *a,**k:'ACTIVITY com.background/.Main pid=1')
+    assert device.current_package()==''
+    monkeypatch.setattr(module,'adb',lambda *a,**k:'mCurrentFocus=Window{abc u0 one.app/.A}\nmCurrentFocus=Window{def u0 two.app/.B}')
+    assert device.current_package()==''
