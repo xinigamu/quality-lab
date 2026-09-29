@@ -1,0 +1,35 @@
+name: Platform acceptance
+on: [push, pull_request]
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: quality_test
+          POSTGRES_USER: quality
+          POSTGRES_PASSWORD: ci-only-disposable-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U quality -d quality_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.lock.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check platform_app/static/app.js && node --check platform_app/static/editor.js && node --check platform_app/static/batches.js && node --test tests/*.cjs
+      - run: python -m pytest -q --junitxml=test-results.xml
+        env:
+          TEST_POSTGRES_URL: postgresql+psycopg://quality:ci-only-disposable-password@127.0.0.1:5432/quality_test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: test-results.xml

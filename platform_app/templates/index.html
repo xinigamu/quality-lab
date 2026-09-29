@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quality Lab · 安卓质量工作台</title><link rel="stylesheet" href="/static/app.css"></head>
+<body data-local="{{ '1' if local else '0' }}" data-demo="{{ '1' if demo else '0' }}">
+<section id="connection-banner" class="connection-banner hidden" role="status" aria-live="polite">
+  <div><strong id="connection-title">正在连接服务</strong><p id="connection-message"></p>
+  {% if demo %}<details><summary>本地恢复命令</summary><code>&amp; "D:\somework\android-testing-platform\Start-Demo.ps1" -RealDevice</code><p>在 PowerShell 执行；已有服务正常时无需重复启动。</p></details>{% endif %}</div>
+  <button id="connection-retry" type="button">重新检查连接</button>
+</section>
+<div id="login" class="login-screen">
+  <section class="login-story"><div class="brand"><span class="brand-mark">Q</span> QUALITY LAB</div><span class="eyebrow">ANDROID TESTING WORKSPACE</span>
+  <h1>从测试要求，<br>到有据可查的质量。</h1><p>连接应用、设备与团队。让每一次测试都留下可以复现的答案。</p><div class="login-flow">测试要求 <span>→</span> 自动执行 <span>→</span> 缺陷证据 <span>→</span> 版本回归</div></section>
+  <section class="login-box"><span class="eyebrow">欢迎回来</span><h2>进入质量工作台</h2><p class="muted">使用管理员配置或分配给你的访问令牌登录。</p>
+  <form id="login-form"><label>访问令牌<input name="token" type="password" autocomplete="current-password" required placeholder="输入访问令牌"></label><button class="primary full">登录工作台 →</button></form>
+  <p id="login-error" class="error" role="alert"></p><small>令牌只在登录时提交。浏览器使用 HttpOnly 会话。</small>{% if demo %}<div class="notice">当前为本地演示模式。模拟设备与实际设备结果严格区分。</div>{% endif %}</section>
+</div>
+<div id="workspace" class="workspace hidden">
+  <aside class="sidebar"><a class="brand" href="/"><span class="brand-mark">Q</span> QUALITY LAB</a><div class="workspace-label">ANDROID / 团队工作台</div>
+    <nav id="navigation" aria-label="主导航">
+      <button data-view="dashboard" class="active"><span>▦</span> 质量概览</button>
+      <div class="nav-group">测试资产</div>
+      <button data-view="versions"><span>▣</span> 应用与版本</button>
+      <button data-view="requirements"><span>☷</span> 要求与用例</button>
+      <button data-view="devices"><span>▯</span> 设备中心</button>
+      <div class="nav-group">测试执行</div>
+      <button data-view="suites"><span>☑</span> 测试套件</button>
+      <button data-view="batches"><span>▤</span> 回归批次</button>
+      <button data-view="runs"><span>▷</span> 测试任务</button>
+      <button data-view="bugs"><span>◇</span> Bug 中心 <b id="bug-count">0</b></button>
+      <button data-view="credentials"><span>⚿</span> 测试账号</button>
+    </nav>
+    <div class="sidebar-bottom"><div class="system-state"><i></i> <span id="mode-label">平台在线</span></div><small>证据驱动 · 可追溯 · 可复现</small></div>
+  </aside>
+  <div class="main-shell"><header class="topbar"><div class="breadcrumb">工作空间 <span>/</span> <select id="project-select" aria-label="当前项目"></select></div><div class="top-actions"><span id="user-name"></span><button id="new-project" class="text-button">＋ 新建项目</button><button id="logout" class="text-button">退出</button></div></header>
+    <main id="content" tabindex="-1"></main><footer>QUALITY LAB <span>每一个结论，都对应真实的执行记录。</span><a href="/docs" target="_blank" rel="noopener">API 文档 ↗</a></footer>
+  </div>
+</div>
+<dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="dialog-close" class="icon-button" aria-label="关闭">×</button></div><div id="dialog-connection" class="notice hidden" role="status">后端连接异常。表单内容已保留；若提交时发生中断，恢复后先检查记录，避免重复提交。</div><div id="dialog-body"></div></dialog>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="/static/transport.js" defer></script><script src="/static/editor.js" defer></script><script src="/static/batches.js" defer></script><script src="/static/app.js" defer></script></body></html>

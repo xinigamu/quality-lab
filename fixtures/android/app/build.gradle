@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'org.example.qualitylab'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.example.qualitylab'
+        minSdk 23
+        targetSdk 35
+    }
+    buildFeatures { buildConfig true }
+    flavorDimensions += 'behavior'
+    productFlavors {
+        buggy {
+            dimension 'behavior'
+            versionCode 1
+            versionName '1.0-buggy'
+            buildConfigField 'boolean', 'FIXED', 'false'
+        }
+        fixed {
+            dimension 'behavior'
+            versionCode 2
+            versionName '2.0-fixed'
+            buildConfigField 'boolean', 'FIXED', 'true'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

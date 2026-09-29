@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="title"/>
+    <item type="id" name="add"/>
+    <item type="id" name="input"/>
+    <item type="id" name="save"/>
+    <item type="id" name="details"/>
+</resources>
