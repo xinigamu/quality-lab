@@ -7,3 +7,5 @@
 .connection-banner{position:sticky;top:0;z-index:200;background:#fff2d8;border-bottom:1px solid #e0b974;padding:16px 24px;display:flex;justify-content:space-between;gap:20px;align-items:flex-start;color:#674b17}.connection-banner.hidden{display:none}.connection-banner p{margin:6px 0}.connection-banner code{display:block;margin:10px 0;overflow-wrap:anywhere}.connection-banner button{flex-shrink:0}.diagnostic-list{display:grid;grid-template-columns:160px 1fr;gap:14px}.diagnostic-list dd{margin:0;overflow-wrap:anywhere}.device-card dd{overflow-wrap:anywhere}@media(max-width:600px){.connection-banner{flex-direction:column;padding:12px}.diagnostic-list{grid-template-columns:1fr}.diagnostic-list dt{font-weight:bold}}
 
 .editor-row{border:1px solid var(--border,#dce2e9);border-radius:10px;padding:16px;margin:12px 0}.editor-row .row-actions{margin-bottom:12px}[hidden]{display:none!important}#dialog:has(#case-editor){width:min(940px,95vw);max-width:95vw}
+
+.evidence-preview{max-height:55vh;overflow:auto;white-space:pre-wrap;word-break:break-all}

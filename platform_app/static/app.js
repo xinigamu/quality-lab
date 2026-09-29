@@ -26,10 +26,17 @@ const transport=QualityTransport.createClient({getCsrf:()=>QualityTransport.csrf
 const api=(path,options={})=>transport.request(path,options);
 function toast(message){$('#toast').textContent=message;$('#toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.add('hidden'),5500);}
 function showLogin(){$('#login').classList.remove('hidden');$('#workspace').classList.add('hidden');state.user=null;state.authKnown=true;}
+function bindPreparation(form){
+  const mode=form?.elements.namedItem('installation_mode'),reset=form?.elements.namedItem('reset_app');
+  if(!mode||!reset)return;
+  const sync=()=>{reset.disabled=mode.value==='installed';if(reset.disabled)reset.checked=false;};
+  mode.addEventListener('change',sync);sync();
+}
 function modal(title,body,onSubmit){
   $('#dialog-title').textContent=title;$('#dialog-body').innerHTML=body;
   if(!$('#dialog').open) $('#dialog').showModal();
   const form=$('form',$('#dialog-body'));
+  bindPreparation(form);
   if(form && onSubmit) form.onsubmit=async event=>{
     event.preventDefault();const submit=$('button[type="submit"]',form);if(submit)submit.disabled=true;
     try{await onSubmit(new FormData(form),form);$('#dialog').close();await refresh();}
@@ -112,7 +119,7 @@ async function showRun(id){
     `<div class="stats">${stat('计划测试项',s.total,`${s.finished} 已结束 / ${s.unfinished} 未完成`)}${stat('通过率',s.pass_rate+'%','分母包含全部计划项')}${stat('要求评估',s.evaluated_requirements+' / '+s.selected_requirements,'通过或产品异常的要求')}${stat('探索页面状态',s.explored_states,'不是代码覆盖率')}</div>`+
     `<div class="notice info">运行状态：${tag(r.run.status)} ${esc(r.run.note)}${r.run.replay_outcome?` · 回归 Bug #${r.run.replay_bug_id}：${tag(r.run.replay_outcome)}`:''}<br>环境：${esc(r.run.snapshot.config.environment)} · 随机种子：${r.run.snapshot.config.seed} · APK 指纹：${esc(r.run.snapshot.version.sha256)}</div>`+
     panel('逐项结果',r.results.length?table(['用例 / 阶段','结果','预期','实际'],r.results.map(x=>`<tr><td class="long-text">${esc(r.run.snapshot.cases.find(c=>String(c.id)===x.case_key)?.title||x.case_key)}</td><td>${tag(x.status)}</td><td class="long-text">${esc(x.expected)}</td><td class="long-text">${esc(x.actual)}</td></tr>`)):empty('等待执行结果','Worker 会逐项上报步骤、证据和断言结果。'))+
-    panel('动作时间线',`<div class="timeline">${r.events.length?r.events.map(e=>`<article class="timeline-item"><span class="timeline-index">${e.sequence}</span><div><b>${esc(e.case_key)} / ${esc(e.action.action)}</b><p>${esc(JSON.stringify(e.action.selector||{}))}</p><p>${esc(e.message)}</p><div class="row-actions">${r.artifacts.filter(a=>a.sequence===e.sequence&&a.kind!=='screenshot').map(a=>`<a href="/api/artifacts/${a.id}" target="_blank" rel="noopener">${a.kind==='log'?'日志':'UI 树'} ↗</a>`).join('')}</div>${shot(e.sequence)?`<a href="/api/artifacts/${shot(e.sequence).id}" target="_blank" rel="noopener"><img loading="lazy" class="timeline-image" src="/api/artifacts/${shot(e.sequence).id}" alt="步骤 ${e.sequence} 截图"></a>`:''}</div></article>`).join(''):empty('尚无动作证据','此处展示实际执行步骤及采集到的证据。')}</div>`,tag('queued',`${s.event_count} 条记录`));
+    panel('动作时间线',`<div class="timeline">${r.events.length?r.events.map(e=>`<article class="timeline-item"><span class="timeline-index">${e.sequence}</span><div><b>${esc(e.case_key)} / ${esc(e.action.action)}</b><p>${esc(JSON.stringify(e.action.selector||{}))}</p><p>${esc(e.message)}</p><div class="row-actions">${r.artifacts.filter(a=>a.sequence===e.sequence&&a.kind!=='screenshot').map(a=>`<a href="/api/artifacts/${a.id}" data-artifact="${a.id}">${a.kind==='log'?'日志':'UI 树'} ↗</a>`).join('')}</div>${shot(e.sequence)?`<a href="/api/artifacts/${shot(e.sequence).id}" target="_blank" rel="noopener"><img loading="lazy" class="timeline-image" src="/api/artifacts/${shot(e.sequence).id}" alt="步骤 ${e.sequence} 截图"></a>`:''}</div></article>`).join(''):empty('尚无动作证据','此处展示实际执行步骤及采集到的证据。')}</div>`,tag('queued',`${s.event_count} 条记录`));
 }
 function newProject(){modal('创建项目',`<form>${input('name','项目名称','例如：安卓客户应用')}<label>项目说明<textarea name="description"></textarea></label>${formActions('创建项目')}</form>`,async fd=>{const p=await api('/api/projects',{method:'POST',body:Object.fromEntries(fd)});state.project=p.id;await bootstrap();});}
 function newRequirement(id){const old=state.data.requirements.find(r=>r.id===Number(id));modal(old?'编辑测试要求':'新建测试要求',`<form><div class="form-grid">${input('code','要求编号','REQ-001',old?.code||'')}${input('module','模块','登录 / 首页 / 保存',old?.module||'通用')}</div>${input('title','要求标题','拒绝相机权限后可以返回首页',old?.title||'')}<label>测试目的<textarea name="purpose">${esc(old?.purpose||'')}</textarea></label><label>预期结果<textarea name="expected" required>${esc(old?.expected||'')}</textarea></label><label>优先级<select name="priority">${['P0','P1','P2','P3'].map(p=>`<option ${p===(old?.priority||'P1')?'selected':''}>${p}</option>`).join('')}</select></label>${formActions('保存要求')}</form>`,fd=>api(old?`/api/requirements/${old.id}`:`/api/projects/${state.project}/requirements`,{method:old?'PUT':'POST',body:{...Object.fromEntries(fd),...(old?{expected_revision:old.revision}:{})}}));}
@@ -153,9 +160,16 @@ async function systemStatus(){
   modal('服务与设备诊断',`<div class="notice info">服务运行 ${Math.floor(s.uptime_seconds/60)} 分钟 · ${esc(s.mode)} 模式。此页面不执行安装、清理或设备操作。</div><dl class="diagnostic-list"><dt>数据库</dt><dd>${esc(s.database.backend)} · ${esc(s.database.status)}</dd><dt>APK 元数据解析</dt><dd>${s.apk_parser.available?esc(s.apk_parser.tool):'待配置 Android Build Tools'}</dd><dt>设备心跳在线</dt><dd>${s.devices.online} / ${s.devices.total}</dd><dt>空闲且未隔离</dt><dd>${s.devices.ready}</dd><dt>隔离设备</dt><dd>${s.devices.quarantined}</dd><dt>有在线设备的 Worker</dt><dd>${esc(s.worker_ids.join('、')||'暂无')}</dd></dl><p class="muted">设备心跳在线不代表手机已解锁。任务执行前会检查屏幕、锁屏与应用上下文。</p>`);
 }
 
+async function previewArtifact(id){
+  const a=await api(`/api/artifacts/${id}/preview`);
+  modal(`步骤 ${a.sequence} · ${a.kind==='log'?'日志':'UI XML'}`,
+    `<p>大小 ${a.size} bytes · SHA-256 ${esc(a.sha256)}</p>${a.truncated?'<p class="notice">仅预览前 64 KiB；完整文件保留在原始证据中。</p>':''}<pre class="evidence-preview">${esc(a.text)}</pre><a href="/api/artifacts/${a.id}" target="_blank" rel="noopener">原始证据 ↗</a>`);
+}
+
 document.addEventListener('click',async event=>{
   const target=event.target.closest('button,a');if(!target)return;
   try{
+    if(target.dataset.artifact){event.preventDefault();await previewArtifact(target.dataset.artifact);return;}
     if(target.dataset.view){state.view=target.dataset.view;await refresh();return;}
     if(target.dataset.run){event.preventDefault();$('#dialog').close();await showRun(target.dataset.run);return;}
     if(target.dataset.bug){event.preventDefault();await bugDetail(target.dataset.bug);return;}

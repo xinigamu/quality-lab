@@ -448,8 +448,25 @@ def create_app(settings=None):
     def artifact(artifact_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
         row = svc.get(db, Artifact, artifact_id)
         visible_run(db, u, row.run_id)
+        if not Path(row.path).is_file():
+            raise HTTPException(404, '证据文件缺失；历史执行结果仍保留')
         media = {'screenshot':'image/png', 'hierarchy':'text/plain', 'log':'text/plain'}[row.kind]
         return FileResponse(row.path, media_type=media)
+
+    @app.get('/api/artifacts/{artifact_id}/preview')
+    def artifact_preview(artifact_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
+        row = svc.get(db, Artifact, artifact_id)
+        visible_run(db, u, row.run_id)
+        if row.kind not in {'hierarchy', 'log'}:
+            raise HTTPException(422, '此证据使用图片预览')
+        try:
+            with Path(row.path).open('rb') as stream:
+                raw = stream.read(65537)
+        except FileNotFoundError:
+            raise HTTPException(404, '证据文件缺失；历史执行结果仍保留')
+        return {'id': row.id, 'kind': row.kind, 'sequence': row.sequence,
+                'text': raw[:65536].decode('utf-8', errors='replace'),
+                'truncated': len(raw) > 65536, 'size': row.size, 'sha256': row.sha256}
 
     @app.get('/api/projects/{project_id}/audit')
     def audit_log(project_id: int, u=Depends(user), db=Depends(db_session, scope='function')):
