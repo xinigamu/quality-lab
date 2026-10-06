@@ -4,6 +4,8 @@
 
 参考 [android-testing-platform](https://github.com/jinglingsun/android-testing-platform) 的分层、探索、断言和取证思路；沿用本地独立实现，并非上游仓库补丁。ADB/uiautomator2 驱动真实安卓设备，模拟数据在界面中明确标记。
 
+本轮已于 2026-10-06 收尾。交付清单、各轮结果、服务状态、维护入口及未覆盖范围统一见 [最终交接](docs/CLOSEOUT.md)；真实设备验收日期为 2026-09-29。
+
 ## 能力
 
 - APK 上传、包名/版本提取、SHA-256 校验，历史版本不可覆盖。
